@@ -15,11 +15,14 @@ import {
 import { ShoppingCart, Search, Flower2, LogOut, Package } from "lucide-react"
 
 type StoreHeaderProps = {
-  searchQuery: string
-  setSearchQuery: (value: string) => void
+  searchQuery?: string
+  setSearchQuery?: (value: string) => void
 }
 
-export function StoreHeader({ searchQuery, setSearchQuery }: StoreHeaderProps) {
+export function StoreHeader({
+  searchQuery = "",
+  setSearchQuery = () => {},
+}: StoreHeaderProps) {
   const { itemCount } = useCart()
   const { data: session } = useSession() // جبنا اليوزر من جوجل
 

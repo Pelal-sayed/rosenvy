@@ -17,6 +17,7 @@ interface CartContextType {
   updateQuantity: (id: string, quantity: number) => void
   clearCart: () => void
   total: number
+  totalPrice: number
   itemCount: number
 }
 
@@ -67,6 +68,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
         updateQuantity,
         clearCart,
         total,
+        totalPrice: total,
         itemCount,
       }}
     >

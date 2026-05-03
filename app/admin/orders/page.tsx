@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import { AdminSidebar } from "@/components/admin-sidebar"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -25,7 +25,6 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { orders as initialOrders, Order } from "@/lib/data"
 import { Eye, ChevronDown } from "lucide-react"
 
 const statusConfig = {
@@ -34,12 +33,33 @@ const statusConfig = {
   DONE: { label: "تم التوصيل", variant: "success" as const, className: "bg-green-100 text-green-800 hover:bg-green-100" }
 }
 
+type ApiOrderItem = {
+  id: string
+  quantity: number
+  price: number
+  productId?: string | null
+  product?: { name?: string | null } | null
+}
+
+type ApiOrder = {
+  id: string
+  orderCode: string
+  customerName: string
+  customerPhone: string
+  customerAddress: string
+  paymentMethod: string
+  total: number
+  status: "PENDING" | "SHIPPED" | "DONE"
+  createdAt: string
+  items: ApiOrderItem[]
+}
+
 export default function OrdersPage() {
-  const [orders, setOrders] = useState<Order[]>(initialOrders)
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null)
+  const [orders, setOrders] = useState<ApiOrder[]>([])
+  const [selectedOrder, setSelectedOrder] = useState<ApiOrder | null>(null)
   const [isDialogOpen, setIsDialogOpen] = useState(false)
 
-  const handleStatusChange = (orderId: string, newStatus: Order["status"]) => {
+  const handleStatusChange = (orderId: string, newStatus: ApiOrder["status"]) => {
     setOrders(prev => 
       prev.map(order => 
         order.id === orderId ? { ...order, status: newStatus } : order
@@ -47,10 +67,40 @@ export default function OrdersPage() {
     )
   }
 
-  const handleViewDetails = (order: Order) => {
+  const handleViewDetails = (order: ApiOrder) => {
     setSelectedOrder(order)
     setIsDialogOpen(true)
   }
+
+  const mappedOrders = useMemo(() => {
+    return orders.map((o) => ({
+      ...o,
+      date: new Date(o.createdAt).toLocaleString("ar-EG"),
+    }))
+  }, [orders])
+
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchOrders = async () => {
+      try {
+        const res = await fetch("/api/orders", { cache: "no-store" })
+        if (!res.ok) return
+        const data = await res.json()
+        if (!cancelled) setOrders(data)
+      } catch {
+        // ignore
+      }
+    }
+
+    fetchOrders()
+    const interval = window.setInterval(fetchOrders, 3000)
+
+    return () => {
+      cancelled = true
+      window.clearInterval(interval)
+    }
+  }, [])
 
   return (
     <div className="flex min-h-screen bg-secondary/30">
@@ -77,9 +127,9 @@ export default function OrdersPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {orders.map((order) => (
+                  {mappedOrders.map((order) => (
                     <TableRow key={order.id}>
-                      <TableCell className="font-medium">{order.id}</TableCell>
+                      <TableCell className="font-medium">{order.orderCode}</TableCell>
                       <TableCell>{order.customerName}</TableCell>
                       <TableCell dir="ltr" className="text-right">{order.customerPhone}</TableCell>
                       <TableCell>{order.total} ج.م</TableCell>
@@ -128,7 +178,7 @@ export default function OrdersPage() {
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
           <DialogContent className="max-w-lg">
             <DialogHeader>
-              <DialogTitle>تفاصيل الطلب {selectedOrder?.id}</DialogTitle>
+              <DialogTitle>تفاصيل الطلب {selectedOrder?.orderCode}</DialogTitle>
             </DialogHeader>
             {selectedOrder && (
               <div className="space-y-4">
@@ -139,7 +189,7 @@ export default function OrdersPage() {
                   </div>
                   <div>
                     <p className="text-muted-foreground">البريد الإلكتروني</p>
-                    <p className="font-medium">{selectedOrder.customerEmail}</p>
+                    <p className="font-medium">-</p>
                   </div>
                   <div>
                     <p className="text-muted-foreground">رقم الهاتف</p>
@@ -169,7 +219,7 @@ export default function OrdersPage() {
                     <TableBody>
                       {selectedOrder.items.map((item, index) => (
                         <TableRow key={index}>
-                          <TableCell>{item.productName}</TableCell>
+                          <TableCell>{item.product?.name || item.productId || "منتج"}</TableCell>
                           <TableCell>{item.quantity}</TableCell>
                           <TableCell>{item.price} ج.م</TableCell>
                           <TableCell>{item.price * item.quantity} ج.م</TableCell>
